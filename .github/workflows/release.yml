@@ -1,0 +1,181 @@
+name: 🚀 Release Please
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: 🚀 Create Release PR or Release
+        uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          release-type: node
+          config-file: .release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build-and-package:
+    runs-on: ubuntu-latest
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created }}
+    steps:
+      - name: 🔄 Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: 📥 Install Dependencies
+        run: npm ci
+
+      - name: 📝 Update manifest.json Version
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ needs.release-please.outputs.version }}"
+          echo "Updating manifest.json to version: ${VERSION}"
+          
+          # Install jq if not available
+          sudo apt-get install -y jq
+          
+          # Check current manifest version
+          MANIFEST_VERSION=$(jq -r '.version' manifest.json)
+          echo "Current manifest.json version: ${MANIFEST_VERSION}"
+          echo "Expected version: ${VERSION}"
+          
+          # Update manifest.json for build (release-please doesn't handle this file)
+          if [ "$MANIFEST_VERSION" != "$VERSION" ]; then
+            echo "📝 Updating manifest.json from ${MANIFEST_VERSION} to ${VERSION}"
+            jq --arg version "$VERSION" '.version = $version' manifest.json > manifest.tmp.json
+            mv manifest.tmp.json manifest.json
+            
+            # Commit the manifest.json version update back to repository
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add manifest.json
+            git commit -m "chore: update manifest.json version to ${VERSION} [skip ci]"
+            
+            # Use gh CLI to push with proper permissions
+            gh auth setup-git
+            git push origin HEAD:main || {
+              echo "⚠️ Failed to push to protected main branch"
+              echo "Creating pull request for manifest.json update..."
+              
+              # Create a new branch for the manifest update
+              BRANCH_NAME="chore/update-manifest-${VERSION}"
+              git checkout -b "${BRANCH_NAME}"
+              git push origin "${BRANCH_NAME}"
+              
+              # Create PR using gh CLI
+              gh pr create \
+                --title "chore: update manifest.json version to ${VERSION}" \
+                --body "Auto-generated PR to update manifest.json version to ${VERSION} after release" \
+                --base main \
+                --head "${BRANCH_NAME}"
+              
+              echo "📋 Created PR for manifest.json update"
+            }
+            
+            echo "✅ Updated and committed manifest.json version to ${VERSION}"
+          else
+            echo "✅ Manifest version is already correct: ${MANIFEST_VERSION}"
+          fi
+          
+          echo "📄 Final manifest content:"
+          cat manifest.json
+
+      - name: �🔍 Type Check
+        run: npm run type-check
+
+      - name: 🧹 Lint Code
+        run: npm run lint
+
+      - name: ✨ Format Check
+        run: npm run format -- --check
+
+      - name: 🏗️ Build Extension
+        run: npm run build
+
+      - name: 🔍 Verify Build Output
+        run: |
+          echo "📂 Build directory contents:"
+          ls -la dist/ || echo "⚠️ dist/ directory not found"
+          
+          if [ -f "dist/manifest.json" ]; then
+            echo "📄 Manifest.json content:"
+            cat dist/manifest.json
+            echo ""
+            echo "🔧 Verifying required files exist:"
+            test -f dist/manifest.json && echo "✅ manifest.json exists"
+            test -f dist/newtab.js && echo "✅ newtab.js exists" || echo "⚠️ newtab.js not found"
+            test -f dist/popup.js && echo "✅ popup.js exists" || echo "⚠️ popup.js not found"
+            test -f dist/background.js && echo "✅ background.js exists" || echo "⚠️ background.js not found"
+          else
+            echo "❌ manifest.json not found in dist/"
+            exit 1
+          fi
+
+      - name: 📦 Package Extension
+        id: package
+        run: |
+          # Get version from release
+          VERSION="${{ needs.release-please.outputs.version }}"
+          PACKAGE_NAME="Quantum_Tab-$(date +%y%m%d)_${VERSION}"
+          
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo "package_name=${PACKAGE_NAME}" >> $GITHUB_OUTPUT
+          
+          # Create zip file for Chrome Web Store
+          cd dist
+          zip -r "../${PACKAGE_NAME}.zip" .
+          cd ..
+          
+          # Create source code archive
+          git archive --format=zip --prefix=quantum-tab-${VERSION}/ HEAD > "quantum-tab-source-${VERSION}.zip"
+          
+          echo "📦 Created packages:"
+          ls -la *.zip
+
+      - name: � Upload Release Assets
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: ${{ needs.release-please.outputs.tag_name }}
+          files: |
+            ${{ steps.package.outputs.package_name }}.zip
+            quantum-tab-source-${{ needs.release-please.outputs.version }}.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 📊 Build Summary
+        run: |
+          echo "## 🎉 Release Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Version:** ${{ needs.release-please.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Package:** ${{ steps.package.outputs.package_name }}.zip" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tag:** ${{ needs.release-please.outputs.tag_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Build Status:** ✅ Success" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📦 Files Created:" >> $GITHUB_STEP_SUMMARY
+          echo "- Chrome Extension Package: \`${{ steps.package.outputs.package_name }}.zip\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Source Code Archive: \`quantum-tab-source-${{ needs.release-please.outputs.version }}.zip\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔗 Release:" >> $GITHUB_STEP_SUMMARY
+          echo "- [View Release](https://github.com/${{ github.repository }}/releases/tag/${{ needs.release-please.outputs.tag_name }})" >> $GITHUB_STEP_SUMMARY

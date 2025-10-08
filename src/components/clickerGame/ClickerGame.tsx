@@ -11,6 +11,7 @@ const ENERGY_LOSS = 0.9;
 const ClickerGame: React.FC = () => {
     const [y, setY] = useState(GAME_HEIGHT / 2);
     const [gameOver, setGameOver] = useState(false);
+    const [bounceCount, setBounceCount] = useState(0);
     const velocityRef = useRef(0);
     const yRef = useRef(GAME_HEIGHT / 2);
     const lastTimeRef = useRef(performance.now());
@@ -51,6 +52,7 @@ const ClickerGame: React.FC = () => {
         // If click is on the ball or below the ball, or if ball is at the bottom but game is not over yet
         if ((clickY >= ballTop && clickY <= ballBottom) || clickY > ballBottom || ballBottom >= GAME_HEIGHT) {
             velocityRef.current = -BOUNCE_FORCE * ENERGY_LOSS;
+            setBounceCount(prev => prev + 1); // Increment bounce counter
             // If ball is at the bottom, move it up a bit to avoid sticking
             if (ballBottom >= GAME_HEIGHT) {
                 yRef.current = GAME_HEIGHT - BALL_SIZE - 1;
@@ -64,6 +66,7 @@ const ClickerGame: React.FC = () => {
         yRef.current = GAME_HEIGHT / 2;
         velocityRef.current = 0;
         setGameOver(false);
+        setBounceCount(0); // Reset counter
         lastTimeRef.current = performance.now();
     };
 
@@ -74,6 +77,12 @@ const ClickerGame: React.FC = () => {
             onClick={handleBounce}
         >
             <h2>Clicker Game</h2>
+            <div className={styles.scorePanel}>
+                <div className={styles.counter}>
+                    <span className={styles.counterLabel}>Bounces:</span>
+                    <span className={styles.counterValue}>{bounceCount}</span>
+                </div>
+            </div>
             <div className={styles.status}>{gameOver ? 'Game Over!' : 'Keep the ball up!'}</div>
             <div
                 className={styles.ball}
@@ -82,9 +91,12 @@ const ClickerGame: React.FC = () => {
                 🟠
             </div>
             {gameOver && (
-                <button className={styles.restartButton} onClick={handleRestart}>
-                    Restart
-                </button>
+                <div className={styles.gameOverPanel}>
+                    <div className={styles.finalScore}>Final Score: {bounceCount} bounces!</div>
+                    <button className={styles.restartButton} onClick={handleRestart}>
+                        Restart
+                    </button>
+                </div>
             )}
         </div>
     );
