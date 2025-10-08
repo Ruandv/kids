@@ -74,6 +74,16 @@ jobs:
 
       - name: Update Slack message
         run: |
+          if [ -z "$SLACK_TS" ]; then
+            echo "⚠️ No Slack timestamp found - cannot update message"
+            echo "This might happen if:"
+            echo "1. The PR was opened before the Slack notification workflow was added"
+            echo "2. The cache expired or was cleared"
+            echo "3. There was an issue with the original notification"
+            exit 0
+          fi
+          
+          echo "Updating Slack message with timestamp: $SLACK_TS"
           curl -X POST https://slack.com/api/chat.update \
             -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
             -H "Content-type: application/json" \
