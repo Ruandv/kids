@@ -53,6 +53,9 @@ jobs:
                   echo "Current tracker contents:"
                   cat .slack-cache/tracker.txt
 
+            - name: Wait a moment for file system sync
+              run: sleep 1
+
             - name: Save cache
               uses: actions/cache/save@v4
               with:
