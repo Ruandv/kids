@@ -30,9 +30,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .slack-cache
-          key: slack-pr-tracker-${{ github.repository }}
+          key: slack-pr-tracker-${{ github.repository }}-main
           restore-keys: |
-            slack-pr-tracker-${{ github.repository }}
+            slack-pr-tracker-${{ github.repository }}-main
 
       - name: Set PR variables
         id: pr-vars

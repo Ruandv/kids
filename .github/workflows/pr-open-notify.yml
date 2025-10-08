@@ -15,9 +15,9 @@ jobs:
               uses: actions/cache@v4
               with:
                   path: .slack-cache
-                  key: slack-pr-tracker-${{ github.repository }}
+                  key: slack-pr-tracker-${{ github.repository }}-main
                   restore-keys: |
-                    slack-pr-tracker-${{ github.repository }}
+                    slack-pr-tracker-${{ github.repository }}-main
 
             - name: Create cache folder if missing
               run: |
@@ -87,4 +87,4 @@ jobs:
               uses: actions/cache/save@v4
               with:
                   path: .slack-cache
-                  key: slack-pr-tracker-${{ github.repository }}
+                  key: slack-pr-tracker-${{ github.repository }}-main
