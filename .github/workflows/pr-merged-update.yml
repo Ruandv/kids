@@ -3,10 +3,24 @@ name: Update Slack on PR Merge
 on:
   pull_request:
     types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR number to update Slack for'
+        required: true
+        type: number
+      pr_title:
+        description: 'PR title (optional - for display only)'
+        required: false
+        default: 'Manual Test'
+      pr_url:
+        description: 'PR URL (optional - will auto-generate if empty)'
+        required: false
+        default: ''
 
 jobs:
   update-slack:
-    if: github.event.pull_request.merged == true
+    if: github.event.pull_request.merged == true || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -20,42 +34,38 @@ jobs:
           restore-keys: |
             slack-pr-tracker-${{ github.repository }}
 
-      - name: Debug cache contents
+      - name: Set PR variables
+        id: pr-vars
         run: |
-          echo "Looking for cache directory..."
-          if [ -d ".slack-cache" ]; then
-            echo "✓ Cache directory exists"
-            ls -la .slack-cache/
-            if [ -f ".slack-cache/tracker.txt" ]; then
-              echo "✓ Tracker file exists"
-              echo "Tracker contents:"
-              cat .slack-cache/tracker.txt
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # Manual trigger
+            PR_NUMBER="${{ github.event.inputs.pr_number }}"
+            PR_TITLE="${{ github.event.inputs.pr_title }}"
+            if [ -n "${{ github.event.inputs.pr_url }}" ]; then
+              PR_URL="${{ github.event.inputs.pr_url }}"
             else
-              echo "✗ Tracker file not found"
+              PR_URL="https://github.com/${{ github.repository }}/pull/${{ github.event.inputs.pr_number }}"
             fi
+            echo "Manual trigger for PR #$PR_NUMBER"
           else
-            echo "✗ Cache directory not found"
-            echo "Creating empty cache directory and file..."
-            mkdir -p .slack-cache
-            touch .slack-cache/tracker.txt
+            # Automatic PR merge
+            PR_NUMBER="${{ github.event.pull_request.number }}"
+            PR_TITLE="${{ github.event.pull_request.title }}"
+            PR_URL="${{ github.event.pull_request.html_url }}"
+            echo "Automatic trigger for PR #$PR_NUMBER"
           fi
-
-      - name: Validate Slack configuration
-        run: |
-          if [ -z "${{ secrets.SLACK_CHANNEL_ID }}" ]; then
-            echo "::error::SLACK_CHANNEL_ID secret is not set"
-            exit 1
-          fi
-          if [ -z "${{ secrets.SLACK_BOT_TOKEN }}" ]; then
-            echo "::error::SLACK_BOT_TOKEN secret is not set"
-            exit 1
-          fi
-          echo "Slack configuration is valid"
+          
+          echo "pr_number=$PR_NUMBER" >> $GITHUB_OUTPUT
+          echo "pr_title=$PR_TITLE" >> $GITHUB_OUTPUT
+          echo "pr_url=$PR_URL" >> $GITHUB_OUTPUT
+          echo "PR Number: $PR_NUMBER"
+          echo "PR Title: $PR_TITLE"
+          echo "PR URL: $PR_URL"
 
       - name: Find Slack timestamp
         id: find-ts
         run: |
-          pr_number="${{ github.event.pull_request.number }}"
+          pr_number="${{ steps.pr-vars.outputs.pr_number }}"
           echo "Looking for PR #$pr_number in tracker..."
           
           if [ -f ".slack-cache/tracker.txt" ]; then
@@ -112,5 +122,5 @@ jobs:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
           SLACK_TS: ${{ steps.find-ts.outputs.ts }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ steps.pr-vars.outputs.pr_url }}
+          PR_TITLE: ${{ steps.pr-vars.outputs.pr_title }}
