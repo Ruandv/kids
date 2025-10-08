@@ -57,14 +57,28 @@ jobs:
           echo "Looking for PR #$pr_number in tracker..."
           
           if [ -f ".slack-cache/tracker.txt" ]; then
-            echo "Searching in tracker file:"
+            echo "Tracker file exists. Contents:"
             cat .slack-cache/tracker.txt
+            echo "--- End of tracker contents ---"
+            
+            echo "File size: $(wc -c < .slack-cache/tracker.txt) bytes"
+            echo "Line count: $(wc -l < .slack-cache/tracker.txt) lines"
+            
+            # Show each line with line numbers for debugging
+            echo "Numbered lines:"
+            cat -n .slack-cache/tracker.txt
+            
+            # Try exact match
+            echo "Searching for exact pattern: '^$pr_number='"
             ts=$(grep "^$pr_number=" .slack-cache/tracker.txt | cut -d= -f2 || echo "")
+            
             if [ -n "$ts" ]; then
               echo "✓ Found timestamp: $ts"
               echo "ts=$ts" >> $GITHUB_OUTPUT
             else
               echo "✗ No timestamp found for PR #$pr_number"
+              echo "Available PRs in tracker:"
+              grep -o "^[0-9]*=" .slack-cache/tracker.txt || echo "No PR entries found"
               echo "ts=" >> $GITHUB_OUTPUT
             fi
           else
