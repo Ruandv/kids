@@ -18,6 +18,26 @@ jobs:
           path: .slack-cache
           key: slack-pr-tracker-${{ github.repository }}
 
+      - name: Debug cache contents
+        run: |
+          echo "Looking for cache directory..."
+          if [ -d ".slack-cache" ]; then
+            echo "✓ Cache directory exists"
+            ls -la .slack-cache/
+            if [ -f ".slack-cache/tracker.txt" ]; then
+              echo "✓ Tracker file exists"
+              echo "Tracker contents:"
+              cat .slack-cache/tracker.txt
+            else
+              echo "✗ Tracker file not found"
+            fi
+          else
+            echo "✗ Cache directory not found"
+            echo "Creating empty cache directory and file..."
+            mkdir -p .slack-cache
+            touch .slack-cache/tracker.txt
+          fi
+
       - name: Validate Slack configuration
         run: |
           if [ -z "${{ secrets.SLACK_CHANNEL_ID }}" ]; then
@@ -33,8 +53,24 @@ jobs:
       - name: Find Slack timestamp
         id: find-ts
         run: |
-          ts=$(grep "^${{ github.event.pull_request.number }}=" .slack-cache/tracker.txt | cut -d= -f2)
-          echo "ts=$ts" >> $GITHUB_OUTPUT
+          pr_number="${{ github.event.pull_request.number }}"
+          echo "Looking for PR #$pr_number in tracker..."
+          
+          if [ -f ".slack-cache/tracker.txt" ]; then
+            echo "Searching in tracker file:"
+            cat .slack-cache/tracker.txt
+            ts=$(grep "^$pr_number=" .slack-cache/tracker.txt | cut -d= -f2 || echo "")
+            if [ -n "$ts" ]; then
+              echo "✓ Found timestamp: $ts"
+              echo "ts=$ts" >> $GITHUB_OUTPUT
+            else
+              echo "✗ No timestamp found for PR #$pr_number"
+              echo "ts=" >> $GITHUB_OUTPUT
+            fi
+          else
+            echo "✗ Tracker file not found"
+            echo "ts=" >> $GITHUB_OUTPUT
+          fi
 
       - name: Update Slack message
         run: |
