@@ -16,9 +16,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .slack-cache
-          key: slack-pr-tracker-${{ github.repository }}
+          key: slack-pr-tracker-${{ github.repository }}-${{ github.run_number }}
           restore-keys: |
-            slack-pr-tracker-${{ github.repository }}
+            slack-pr-tracker-${{ github.repository }}-
 
       - name: Debug cache contents
         run: |
