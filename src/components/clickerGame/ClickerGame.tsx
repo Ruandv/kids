@@ -88,7 +88,7 @@ const ClickerGame: React.FC = () => {
                 className={styles.ball}
                 style={{ top: y, left: GAME_WIDTH / 2 - BALL_SIZE / 2, width: BALL_SIZE, height: BALL_SIZE }}
             >
-                   🟠
+                    🟠
             </div>
             {gameOver && (
                 <div className={styles.gameOverPanel}>
