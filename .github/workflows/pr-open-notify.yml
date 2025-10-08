@@ -68,14 +68,20 @@ jobs:
               run: |
                 sleep 2
                 echo "Final verification before saving cache:"
+                
+                # Ensure directory and file exist
+                mkdir -p .slack-cache
+                if [ ! -f ".slack-cache/tracker.txt" ]; then
+                  echo "⚠️  Tracker file missing! Creating empty file..."
+                  touch .slack-cache/tracker.txt
+                fi
+                
+                echo "Directory contents:"
+                ls -la .slack-cache/
+                echo "Tracker content:"
                 cat .slack-cache/tracker.txt
                 echo "File exists: $(test -f .slack-cache/tracker.txt && echo 'YES' || echo 'NO')"
                 echo "File size: $(wc -c < .slack-cache/tracker.txt) bytes"
-
-            - name: Delete existing cache (force update)
-              continue-on-error: true
-              run: |
-                echo "Attempting to clear any existing cache..."
 
             - name: Save cache with timestamp
               uses: actions/cache/save@v4

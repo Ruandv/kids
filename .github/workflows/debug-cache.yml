@@ -31,6 +31,23 @@ jobs:
           path: .slack-cache-specific
           key: ${{ github.event.inputs.cache_key }}
   
+      - name: Ensure cache directory exists before saving
+        run: |
+          echo "=== PREPARING CACHE FOR SAVE ==="
+          mkdir -p .slack-cache
+          
+          # Create a test file if directory is empty
+          if [ ! -f ".slack-cache/tracker.txt" ]; then
+            echo "Creating test tracker file for cache save..."
+            echo "# Debug cache created at $(date)" > .slack-cache/tracker.txt
+            echo "debug-entry-${{ github.run_id }}=test-timestamp" >> .slack-cache/tracker.txt
+          fi
+          
+          echo "Cache directory contents before save:"
+          ls -la .slack-cache/
+          echo "Tracker content:"
+          cat .slack-cache/tracker.txt
+
       - name: Save debug cache for testing
         uses: actions/cache/save@v4
         with:
