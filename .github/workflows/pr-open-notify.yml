@@ -49,3 +49,12 @@ jobs:
             - name: Save Slack timestamp
               run: |
                   echo "${{ github.event.pull_request.number }}=${{ steps.slack.outputs.ts }}" >> .slack-cache/tracker.txt
+                  echo "Saved PR #${{ github.event.pull_request.number }} with timestamp ${{ steps.slack.outputs.ts }}"
+                  echo "Current tracker contents:"
+                  cat .slack-cache/tracker.txt
+
+            - name: Save cache
+              uses: actions/cache/save@v4
+              with:
+                  path: .slack-cache
+                  key: slack-pr-tracker-${{ github.repository }}
