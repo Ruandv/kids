@@ -18,7 +18,13 @@ jobs:
                   key: slack-pr-tracker-${{ github.repository }}
 
             - name: Create cache folder if missing
-              run: mkdir -p .slack-cache
+              run: |
+                mkdir -p .slack-cache
+                # Ensure tracker file exists and show current state
+                touch .slack-cache/tracker.txt
+                echo "Before adding new PR - Current tracker contents:"
+                cat .slack-cache/tracker.txt || echo "File is empty or doesn't exist"
+                echo "--- End of current contents ---"
 
             - name: Validate Slack configuration
               run: |
@@ -48,16 +54,29 @@ jobs:
 
             - name: Save Slack timestamp
               run: |
+                  echo "Adding PR #${{ github.event.pull_request.number }} with timestamp ${{ steps.slack.outputs.ts }}"
                   echo "${{ github.event.pull_request.number }}=${{ steps.slack.outputs.ts }}" >> .slack-cache/tracker.txt
-                  echo "Saved PR #${{ github.event.pull_request.number }} with timestamp ${{ steps.slack.outputs.ts }}"
-                  echo "Current tracker contents:"
+                  echo "After adding - tracker contents:"
                   cat .slack-cache/tracker.txt
+                  echo "--- End of tracker contents ---"
+                  echo "File size: $(wc -c < .slack-cache/tracker.txt) bytes"
+                  echo "File permissions: $(ls -la .slack-cache/tracker.txt)"
 
-            - name: Wait a moment for file system sync
-              run: sleep 1
+            - name: Wait for file system sync and verify content
+              run: |
+                sleep 2
+                echo "Final verification before saving cache:"
+                cat .slack-cache/tracker.txt
+                echo "File exists: $(test -f .slack-cache/tracker.txt && echo 'YES' || echo 'NO')"
+                echo "File size: $(wc -c < .slack-cache/tracker.txt) bytes"
 
-            - name: Save cache
+            - name: Delete existing cache (force update)
+              continue-on-error: true
+              run: |
+                echo "Attempting to clear any existing cache..."
+
+            - name: Save cache with timestamp
               uses: actions/cache/save@v4
               with:
                   path: .slack-cache
-                  key: slack-pr-tracker-${{ github.repository }}
+                  key: slack-pr-tracker-${{ github.repository }}-${{ github.run_number }}
