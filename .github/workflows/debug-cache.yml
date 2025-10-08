@@ -1,0 +1,137 @@
+name: Debug Slack Cache
+
+on:
+  workflow_dispatch:
+    inputs:
+      cache_key:
+        description: 'Specific cache key to check (optional)'
+        required: false
+        default: ''
+
+jobs:
+  debug-cache:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: List all available caches
+        run: |
+          echo "=== CACHE DEBUG INFORMATION ==="
+          echo "Repository: ${{ github.repository }}"
+          echo "Run ID: ${{ github.run_id }}"
+          echo "Run Number: ${{ github.run_number }}"
+          echo "Timestamp: $(date)"
+          echo ""
+
+      - name: Try to restore latest cache
+        uses: actions/cache@v4
+        with:
+          path: .slack-cache
+          key: slack-pr-tracker-${{ github.repository }}-${{ github.run_number }}
+          restore-keys: |
+            slack-pr-tracker-${{ github.repository }}-
+            slack-pr-tracker-${{ github.repository }}
+
+      - name: Try to restore specific cache (if provided)
+        if: ${{ github.event.inputs.cache_key != '' }}
+        uses: actions/cache@v4
+        with:
+          path: .slack-cache-specific
+          key: ${{ github.event.inputs.cache_key }}
+
+      - name: Debug cache contents
+        run: |
+          echo "=== CACHE DIRECTORY INVESTIGATION ==="
+          
+          if [ -d ".slack-cache" ]; then
+            echo "✅ Main cache directory found"
+            echo "Directory contents:"
+            ls -la .slack-cache/
+            echo ""
+            
+            if [ -f ".slack-cache/tracker.txt" ]; then
+              echo "✅ Tracker file found"
+              echo "File details:"
+              ls -la .slack-cache/tracker.txt
+              echo ""
+              echo "File size: $(wc -c < .slack-cache/tracker.txt) bytes"
+              echo "Line count: $(wc -l < .slack-cache/tracker.txt) lines"
+              echo ""
+              echo "=== TRACKER.TXT CONTENTS ==="
+              if [ -s ".slack-cache/tracker.txt" ]; then
+                echo "File has content:"
+                cat -n .slack-cache/tracker.txt
+                echo ""
+                echo "Raw hex dump:"
+                hexdump -C .slack-cache/tracker.txt | head -5
+              else
+                echo "❌ File is empty"
+              fi
+            else
+              echo "❌ Tracker file not found"
+            fi
+          else
+            echo "❌ Main cache directory not found"
+            echo "Creating test cache directory..."
+            mkdir -p .slack-cache
+            echo "test-entry=123456789" > .slack-cache/tracker.txt
+            echo "✅ Created test file with content:"
+            cat .slack-cache/tracker.txt
+          fi
+          
+          echo ""
+          echo "=== SPECIFIC CACHE CHECK ==="
+          if [ -d ".slack-cache-specific" ]; then
+            echo "✅ Specific cache directory found"
+            ls -la .slack-cache-specific/
+            if [ -f ".slack-cache-specific/tracker.txt" ]; then
+              echo "Specific cache tracker content:"
+              cat .slack-cache-specific/tracker.txt
+            fi
+          else
+            echo "❌ No specific cache found"
+          fi
+
+      - name: Test cache patterns
+        run: |
+          echo "=== TESTING CACHE KEY PATTERNS ==="
+          echo "Current patterns that should exist:"
+          echo "1. slack-pr-tracker-${{ github.repository }}"
+          echo "2. slack-pr-tracker-${{ github.repository }}-[run_number]"
+          echo ""
+          echo "Repository context:"
+          echo "- Owner: ${{ github.repository_owner }}"
+          echo "- Repo: ${{ github.repository }}"
+          echo ""
+
+      - name: Show environment variables
+        run: |
+          echo "=== ENVIRONMENT CONTEXT ==="
+          echo "GITHUB_REPOSITORY: $GITHUB_REPOSITORY"
+          echo "GITHUB_RUN_ID: $GITHUB_RUN_ID"
+          echo "GITHUB_RUN_NUMBER: $GITHUB_RUN_NUMBER"
+          echo "GITHUB_WORKFLOW: $GITHUB_WORKFLOW"
+          echo "GITHUB_EVENT_NAME: $GITHUB_EVENT_NAME"
+          echo ""
+
+      - name: Manual cache restoration attempts
+        run: |
+          echo "=== MANUAL CACHE RESTORATION ATTEMPTS ==="
+          
+          # Try different cache key variations
+          cache_keys=(
+            "slack-pr-tracker-Ruandv/kids"
+            "slack-pr-tracker-${{ github.repository }}"
+          )
+          
+          for key in "${cache_keys[@]}"; do
+            echo "Attempting to manually check for cache key: $key"
+            mkdir -p ".test-$key" || true
+          done
+
+      - name: Save debug cache for testing
+        uses: actions/cache/save@v4
+        with:
+          path: .slack-cache
+          key: debug-cache-${{ github.repository }}-${{ github.run_id }}
