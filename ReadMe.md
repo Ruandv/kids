@@ -2,7 +2,7 @@
 
 An engaging web application that helps preschool children (ages 3-5) learn alphabet letters (A-Z) and numbers (0-9) through interactive typing and drawing activities.
 
-## 🎯 Learning Objectives
+## 🎯 Learning Objectives s
 1. **Letter Recognition**: Identify uppercase letters A-Z
 2. **Number Recognition**: Identify numbers 0-9
 3. **Counting Skills**: Associate letters with their position (A=1, B=2...Z=26)
